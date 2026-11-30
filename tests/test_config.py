@@ -85,3 +85,14 @@ def test_invalid_dsn_error_omits_value(clean_settings, monkeypatch, value):
     assert value not in rendered
     assert "private-marker" not in rendered
     assert "bad-port" not in rendered
+
+
+def test_inventory_can_use_separate_project(clean_settings, monkeypatch):
+    monkeypatch.setenv("SENTRY_DSN", "https://api@example.invalid/1")
+    monkeypatch.setenv("SENTRY_INVENTORY_DSN", "https://inventory@example.invalid/2")
+    options = {}
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: options.update(kwargs))
+    configure_sentry(service="inventory")
+    assert options["dsn"] == "https://inventory@example.invalid/2"
+    configure_sentry(service="checkout-api")
+    assert options["dsn"] == "https://api@example.invalid/1"

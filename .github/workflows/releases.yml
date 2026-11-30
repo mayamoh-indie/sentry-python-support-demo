@@ -1,0 +1,53 @@
+name: Prepare Sentry release
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build locally without publishing a Sentry release
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: sentry-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  release:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - name: Build dry run
+        if: inputs.dry_run
+        run: python scripts/build_release.py --release "sentry-toolkit@${GITHUB_SHA}"
+      - name: Publish release and upload source maps
+        if: ${{ !inputs.dry_run }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT_API: ${{ vars.SENTRY_PROJECT_API }}
+          SENTRY_PROJECT_INVENTORY: ${{ vars.SENTRY_PROJECT_INVENTORY }}
+          SENTRY_PROJECT_FRONTEND: ${{ vars.SENTRY_PROJECT_FRONTEND }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+        run: python scripts/build_release.py --release "sentry-toolkit@${GITHUB_SHA}" --publish
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-release
+          path: frontend/dist
+          if-no-files-found: error

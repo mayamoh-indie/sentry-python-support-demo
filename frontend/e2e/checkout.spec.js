@@ -1,0 +1,34 @@
+import { readFileSync } from "node:fs";
+import { test, expect } from "@playwright/test";
+test("browser completes checkout, propagates traces and reports failures", async ({page}) => {
+  const envelopes = [];
+  await page.route("https://browser-sentry.invalid/**", async route => {
+    envelopes.push(route.request().postData() || "");
+    await route.fulfill({status:200,body:"{}",contentType:"application/json"});
+  });
+  await page.goto("/?email=private@example.com&token=TOPSECRET");
+  const request = page.waitForRequest(r => r.url().endsWith("/api/checkout") && r.method() === "POST");
+  await page.getByRole("button", {name:"Run checkout"}).click();
+  const headers = (await request).headers();
+  expect(headers["sentry-trace"]).toMatch(/^[a-f0-9]{32}-[a-f0-9]{16}-1$/);
+  expect(headers.baggage).toContain("sentry-");
+  await expect(page.getByRole("status")).toContainText('"confirmed"');
+  const [traceId, parent] = headers["sentry-trace"].split("-");
+  const readEvents = service => readFileSync(`../artifacts/e2e-${service}.jsonl`, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line));
+  await expect.poll(() => readEvents("api").some(e => e.transaction === "/api/checkout" && e.contexts.trace.trace_id === traceId)).toBe(true);
+  const apiEvent = readEvents("api").find(e => e.transaction === "/api/checkout" && e.contexts.trace.trace_id === traceId);
+  expect(apiEvent.contexts.trace.parent_span_id).toBe(parent);
+  const httpSpan = apiEvent.spans.find(s => s.op === "http.client");
+  const downstream = readEvents("inventory").find(e => e.transaction === "/reserve" && e.contexts.trace.trace_id === traceId);
+  expect(downstream.contexts.trace.parent_span_id).toBe(httpSpan.span_id);
+  await page.locator("#scenario").selectOption("slow");
+  await page.getByRole("button", {name:"Run checkout"}).click();
+  await expect(page.getByRole("status")).toContainText('"confirmed"');
+  await page.locator("#scenario").selectOption("failure");
+  await page.getByRole("button", {name:"Run checkout"}).click();
+  await expect(page.getByRole("status")).toContainText("Checkout failed (502)");
+  await page.getByRole("button", {name:"Trigger browser error"}).click();
+  await expect.poll(() => envelopes.join("\n")).toContain("Synthetic browser checkout failure");
+  expect(envelopes.join("\n")).not.toContain("private@example.com");
+  expect(envelopes.join("\n")).not.toContain("TOPSECRET");
+});

@@ -1,25 +1,138 @@
-# Sentry Python Support Demo
+# Sentry Forward Deployment Toolkit
 
-A FastAPI checkout lab with a separate inventory service and Sentry tracing.
-The checkout uses synthetic data. The original order troubleshooting route is
-still available at `GET /api/orders/999`.
+A runnable implementation lab for onboarding a customer to Sentry: instrument a
+checkout journey, connect its distributed trace, protect telemetry, introduce
+and set up release tracking.
 
-Use Python 3.12. Run these commands from the repository root:
+Built by Yash Kaushik. Synthetic workload; no customer, payment, or production
+traffic. Extends the original Python support demo while preserving its order
+troubleshooting route.
 
-```bash
-python -m pip install -r requirements.lock.txt
-python -m pytest -q
+```mermaid
+flowchart TD
+    B["Browser checkout :5173"] -->|"fetch + trace headers"| A["FastAPI checkout :8000"]
+    A -->|"HTTP + trace headers"| I["Inventory service :8001"]
+    B -.-> S["Sentry organization"]
+    A -.-> S
+    I -.-> S
 ```
 
-For an interactive checkout, start `python -m uvicorn app.inventory:app --port 8001`
-and `python -m uvicorn app.main:app --port 8000` in separate terminals. Send a
-JSON body such as `{"scenario":"success","quantity":2}` to `POST /api/checkout`.
-The `slow` scenario adds a synthetic inventory delay. The `failure` scenario
-returns 502 and leaves both services available.
+| Capability | Implementation and evidence |
+| --- | --- |
+| FastAPI instrumentation | Automatic framework integration; original unhandled order failure preserved |
+| Distributed tracing | Real API → inventory HTTP call; tests assert trace ID and parent span linkage |
+| Frontend JavaScript | Browser SDK, tracing, browser error scenario and Chromium journey test |
+| Business telemetry | Checkout outcome, quantity, value in cents and currency on custom spans |
+| Release tracking | GitHub Actions workflow, commit association and source map upload configuration |
+| Integration tests | Separate HTTP processes, captured SDK payloads, CORS, privacy and browser linkage |
+| PII filtering | Error/transaction/breadcrumb hooks; tests seed private values and inspect envelopes |
 
-Use the example environment settings for a local lab. A blank `SENTRY_DSN`
-disables delivery. Automated tests capture SDK envelopes locally and verify
-trace parentage, checkout outcome and value, error counts, and privacy filtering.
+## Run on your machine
+
+Use Python 3.12 and Node 24. The repository CI runs Python tests, the JavaScript privacy test, the Chromium checkout test, and a frontend build.
+
+For an interactive demo, install and configure the Python services:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.lock.txt
+cp .env.example .env
+python -m uvicorn app.inventory:app --port 8001
+```
+
+In a second terminal using the same virtual environment:
+
+```bash
+python -m uvicorn app.main:app --port 8000
+```
+
+In a third terminal:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env
+npm run dev
+```
+
+Open http://127.0.0.1:5173 and try successful, slow and failing checkout, then the
+browser error button. Native Windows manual setup uses
+`.venv\Scripts\Activate.ps1` and `Copy-Item .env.example .env`; the browser test
+runner and verification script target Linux/macOS/WSL2.
+
+A blank DSN runs the application locally without Sentry delivery. For live lab
+inspection, set `SENTRY_DSN` for the API, optionally `SENTRY_INVENTORY_DSN` for a
+separate inventory project, and `VITE_SENTRY_DSN` in `frontend/.env` for JavaScript.
+All projects must be in the same organization. Keep release and environment equal
+across services. Restart after changing configuration.
+
+## Scenarios and expected results
+
+| Trigger | Result | Diagnostic evidence |
+| --- | --- | --- |
+| Checkout / success | 200, confirmed | Linked browser/API/inventory trace, confirmed business span |
+| Checkout / slow | 200 after inventory delay | 350ms synthetic delay inside `inventory.reserve` |
+| Checkout / failure | API 502, inventory 500 | One handled API exception plus one inventory exception, same trace |
+| Inventory stopped | API 502 | Safe API failure event, API remains responsive |
+| Browser error button | Page stays usable | JavaScript issue with synthetic error |
+| `GET /api/orders/999` | 500 | Original `OrderProcessingError`, meaningful application frames |
+| Invalid checkout quantity/scenario/extra field | 422 | Rejected before business processing |
+
+`GET /health` is a process health check. It does not verify Sentry ingestion.
+There is no database, payment gateway, authentication system or production deploy.
+Keep intentional failure routes local to a lab.
+
+## Configuration
+
+| Setting | Default / behavior |
+| --- | --- |
+| `SENTRY_DSN` | Empty; API destination, inventory fallback |
+| `SENTRY_INVENTORY_DSN` | Empty; uses `SENTRY_DSN` unless supplied |
+| `SENTRY_ENVIRONMENT` | `candidate-demo` |
+| `SENTRY_RELEASE` | `sentry-support-demo@2.0.0` |
+| `SENTRY_TRACES_SAMPLE_RATE` | Code default 0.1; example file 1.0 for lab verification |
+| `INVENTORY_URL` | `http://127.0.0.1:8001`; only configured host gets outgoing trace headers |
+| `FRONTEND_ORIGIN` | `http://127.0.0.1:5173`; exact CORS origin |
+| `OBSERVABILITY_MODE` | `sentry`; `legacy` keeps checkout logs and disables SDK capture |
+| `VITE_API_ORIGIN` | `http://127.0.0.1:8000` |
+| `VITE_SENTRY_ENVIRONMENT` / `VITE_SENTRY_RELEASE` | Browser equivalents of Python defaults |
+
+Frontend tracing is sampled at 1.0 for this lab. Reduce it for a customer rollout.
+Errors and tracing have independent sampling. Business spans are sampled telemetry,
+so their counts and values are not an authoritative sales ledger. Trace headers
+should only cross trusted service boundaries. Internal inventory HTTP deliberately
+ignores ambient proxy variables for this local topology.
+
+Python SDK **2.71.0** is retained and locked with transitive Python dependencies;
+JavaScript packages have an npm lockfile. SDK 3 has a different tracing API; an SDK
+upgrade needs separate migration and privacy tests.
+
+## Release tracking
+
+[Prepare Sentry release](.github/workflows/releases.yml) is manually dispatched,
+defaults to a dry run, and publishes only from `main` after verification succeeds.
+It uses `sentry-toolkit@<commit SHA>` across frontend and backend settings, associates
+commits, uploads hidden source maps and finalizes the release after the build.
+Source maps are removed from the final artifact. No application is deployed and
+no Sentry deployment record is created.
+
+Configure Actions secret `SENTRY_AUTH_TOKEN` and repository variables `SENTRY_ORG`,
+`SENTRY_PROJECT_API`, `SENTRY_PROJECT_INVENTORY`, `SENTRY_PROJECT_FRONTEND`,
+`VITE_SENTRY_DSN` and `VITE_API_ORIGIN`. Configure Sentry's GitHub repository
+integration before automatic commit association. Use a scoped organization CI
+token with release/source-map permissions. Never prefix this token with `VITE_`.
+Project variables must match the DSN destinations; the two Python projects may
+share one slug when using one DSN.
+
+```bash
+python scripts/build_release.py --release sentry-toolkit@local-check
+```
+
+The build's `release.json` includes backend release/environment settings to apply
+when deploying. If live publication fails, the workflow fails; inspect the draft
+release and upload errors before retrying. Source-map upload and resolved frames
+require the live acceptance checks in the playbook.
 
 - [Telemetry privacy](docs/privacy.md)
 - [Original support walkthrough](docs/original-support-demo.md)
