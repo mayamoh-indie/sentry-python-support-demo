@@ -24,6 +24,9 @@ def test_invalid_sample_rate(value):
 @pytest.fixture
 def clean_settings(monkeypatch):
     for name in (
+        "OBSERVABILITY_MODE",
+        "INVENTORY_URL",
+        "SENTRY_INVENTORY_DSN",
         "SENTRY_DSN",
         "SENTRY_ENVIRONMENT",
         "SENTRY_RELEASE",
@@ -39,7 +42,7 @@ def test_default_configuration(clean_settings, monkeypatch):
     configure_sentry()
     assert options["dsn"] == ""
     assert options["environment"] == "candidate-demo"
-    assert options["release"] == "sentry-support-demo@1.0.0"
+    assert options["release"] == "sentry-support-demo@2.0.0"
     assert options["traces_sample_rate"] == 0.1
 
 
