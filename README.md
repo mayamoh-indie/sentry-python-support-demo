@@ -8,6 +8,19 @@ Built by Yash Kaushik. Synthetic workload; no customer, payment, or production
 traffic. Extends the original Python support demo while preserving its order
 troubleshooting route.
 
+## Why this toolkit exists
+
+A checkout report can start in the browser while the delay or error originates
+in a downstream service. This lab gives a support engineer one trace to follow
+from the browser request through FastAPI to inventory. The trace carries
+checkout outcome and value alongside the technical signals. Release tracking
+gives the team a commit to investigate when an error appears after a change.
+
+![The synthetic checkout completes and shows the confirmed quantity, value in cents, and currency.](docs/images/checkout-success.png)
+
+The screenshots show the working demo and the trace, migration, and release
+evidence captured during local verification. [Walk through the screenshots](docs/toolkit-tour.md).
+
 ```mermaid
 flowchart TD
     B["Browser checkout :5173"] -->|"fetch + trace headers"| A["FastAPI checkout :8000"]
@@ -28,6 +41,24 @@ flowchart TD
 | Customer playbook | Discovery, rollout gates, acceptance criteria, ownership and handoff |
 | Integration tests | Separate HTTP processes, captured SDK payloads, CORS, privacy and browser linkage |
 | PII filtering | Error/transaction/breadcrumb hooks; tests seed private values and inspect envelopes |
+
+## Adopt it in stages
+
+1. **Pick one customer journey.** Agree on a successful outcome, a slow
+   dependency, and a failure to investigate. Record existing responses, logs,
+   and the service owner before adding instrumentation.
+2. **Instrument a staging copy.** Set up the frontend, API, and inventory
+   projects in the same Sentry organization. Share a release identifier,
+   restrict trace propagation to trusted services, and review the approved
+   fields in captured events with the privacy owner.
+3. **Validate and canary.** Run the integration checks and release dry run.
+   Confirm a live lab trace and source-mapped browser error before exposing the
+   integration to a small cohort. Compare behavior, trace completeness, and
+   event volume against the baseline.
+4. **Hand off and rehearse rollback.** Keep the existing logs through the
+   canary, name the team responsible for alerts and rollback, and verify that
+   disabling Sentry restores the baseline telemetry mode. The rollout gates and
+   evidence to retain are in the [customer implementation playbook](docs/customer-playbook.md).
 
 ## Run on your machine
 
