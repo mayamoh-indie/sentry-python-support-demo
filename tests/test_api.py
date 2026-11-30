@@ -21,6 +21,7 @@ class MemoryTransport(Transport):
 @pytest.fixture
 def demo(monkeypatch):
     # Override shell configuration and .env before importing the application.
+    monkeypatch.setenv("OBSERVABILITY_MODE", "sentry")
     monkeypatch.setenv("SENTRY_DSN", "")
     monkeypatch.setenv("SENTRY_ENVIRONMENT", "candidate-demo")
     monkeypatch.setenv("SENTRY_RELEASE", "sentry-support-demo@1.0.0")
