@@ -1,0 +1,5 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sentry Forward Deployment Toolkit</title></head>
+<body><main><p>YASH KAUSHIK / IMPLEMENTATION LAB</p><h1>Follow a checkout.<br>Find the failure.</h1><p>A synthetic customer journey across browser, checkout API, and inventory.</p>
+<section aria-label="Checkout controls"><label>Scenario <select id="scenario"><option value="success">Successful checkout</option><option value="slow">Slow inventory</option><option value="failure">Inventory failure</option></select></label><button id="checkout">Run checkout</button><button id="browser-error">Trigger browser error</button></section>
+<pre id="result" role="status" aria-live="polite">Choose a scenario to begin.</pre><p>Uses synthetic data only. No payment, customer information, or session replay.</p><p>Inspect the shared trace in Sentry to locate latency and errors. A disabled DSN keeps this lab local.</p></main><script type="module" src="/src/main.js"></script></body></html>

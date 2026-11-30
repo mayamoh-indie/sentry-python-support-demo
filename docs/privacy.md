@@ -14,8 +14,10 @@ details or customer identifiers.
 | Breadcrumbs | Filter log/console or input/click content; scrub remaining breadcrumb metadata |
 | Business spans | Keep approved synthetic quantity/value/currency/outcome fields |
 | Trace identity | Keep trace IDs and parent/span IDs for diagnostic linkage |
+| Browser replay | Not enabled |
+| Source maps | Hidden while building; removed from final artifact; CI token stays server-side |
 
-Tests inspect actual serialized backend envelopes
+Tests inspect actual serialized backend envelopes and intercepted browser delivery
 for seeded email/token values. Direct hook tests check nested structures and
 preservation of business attributes. The capture runner always overrides the DSN
 and disables dotenv, so tests cannot publish to a developer's real destination.
