@@ -1,5 +1,8 @@
 # Five-minute implementation demonstration
 
+The [illustrated walkthrough](toolkit-tour.md) has screenshots you can use
+alongside the running lab and links to the captured evidence.
+
 1. **Customer problem, 30 seconds:** A checkout complaint spans a browser and two
    services. Logs show failure but do not connect the journey. Open the topology
    and name the acceptance criteria: linkage, useful context, safe data, release
