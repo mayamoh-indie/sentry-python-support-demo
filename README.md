@@ -2,7 +2,7 @@
 
 A runnable implementation lab for onboarding a customer to Sentry: instrument a
 checkout journey, connect its distributed trace, protect telemetry, introduce
-and set up release tracking.
+release tracking, and rehearse a reversible observability migration.
 
 Built by Yash Kaushik. Synthetic workload; no customer, payment, or production
 traffic. Extends the original Python support demo while preserving its order
@@ -24,12 +24,23 @@ flowchart TD
 | Frontend JavaScript | Browser SDK, tracing, browser error scenario and Chromium journey test |
 | Business telemetry | Checkout outcome, quantity, value in cents and currency on custom spans |
 | Release tracking | GitHub Actions workflow, commit association and source map upload configuration |
+| Migration | Executable structured-log baseline → Sentry canary → rollback comparison |
+| Customer playbook | Discovery, rollout gates, acceptance criteria, ownership and handoff |
 | Integration tests | Separate HTTP processes, captured SDK payloads, CORS, privacy and browser linkage |
 | PII filtering | Error/transaction/breadcrumb hooks; tests seed private values and inspect envelopes |
 
 ## Run on your machine
 
-Use Python 3.12 and Node 24. The repository CI runs Python tests, the JavaScript privacy test, the Chromium checkout test, and a frontend build.
+Use Python 3.12 and Node 24. For all automated checks on Linux, macOS or WSL2:
+
+```bash
+bash scripts/verify.sh
+```
+
+Stop anything using ports 5173, 8000 or 8001 first. The suite starts and stops its
+own services. Tests disable dotenv and use offline transports, so a developer's
+live Sentry settings do not receive test events. Linux may need browser system
+dependencies installed with `cd frontend && npx playwright install --with-deps chromium`.
 
 For an interactive demo, install and configure the Python services:
 
@@ -134,5 +145,24 @@ when deploying. If live publication fails, the workflow fails; inspect the draft
 release and upload errors before retrying. Source-map upload and resolved frames
 require the live acceptance checks in the playbook.
 
-- [Telemetry privacy](docs/privacy.md)
-- [Original support walkthrough](docs/original-support-demo.md)
+## Migration and customer delivery
+
+```bash
+python scripts/run_migration.py
+```
+
+This runs the same three HTTP scenarios in structured-log baseline, Sentry canary,
+and rollback modes, asserts response parity, and writes a measured JSON report to
+`artifacts/migration/report.json`. The canary captures offline Sentry SDK envelopes;
+it does not migrate an external vendor account or prove hosted ingestion.
+
+- [Customer implementation playbook](docs/customer-playbook.md)
+- [Migration walkthrough](docs/migration.md)
+- [Privacy policy and limits](docs/privacy.md)
+- [Validation record](docs/validation.md)
+- [Five-minute interview demonstration](docs/demo-guide.md)
+- [Original support demo walkthrough](docs/original-support-demo.md)
+- [Official technical references](docs/references.md)
+
+MIT licensed. Live Sentry ingestion, source-map resolution and GitHub-hosted
+workflow execution remain separate from local verification.
