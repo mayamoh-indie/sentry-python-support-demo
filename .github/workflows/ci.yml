@@ -17,6 +17,11 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.lock.txt
       - run: python -m pytest -q
+      - run: python scripts/run_migration.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: migration-report
+          path: artifacts/migration/report.json
   browser:
     # Playwright 1.56 supports Ubuntu 24.04.
     runs-on: ubuntu-24.04

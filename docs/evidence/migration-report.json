@@ -1,0 +1,120 @@
+{
+  "capture": "offline SDK envelopes; no Sentry ingestion",
+  "stages": {
+    "baseline": {
+      "mode": "legacy",
+      "responses": [
+        {
+          "scenario": "success",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 25.22
+        },
+        {
+          "scenario": "slow",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 355.25
+        },
+        {
+          "scenario": "failure",
+          "status": 502,
+          "body": {
+            "detail": "Inventory reservation failed"
+          },
+          "elapsed_ms": 3.79
+        }
+      ],
+      "linked_checkout_traces": 0,
+      "business_spans": 0,
+      "error_events": 0
+    },
+    "canary": {
+      "mode": "sentry",
+      "responses": [
+        {
+          "scenario": "success",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 26.26
+        },
+        {
+          "scenario": "slow",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 356.92
+        },
+        {
+          "scenario": "failure",
+          "status": 502,
+          "body": {
+            "detail": "Inventory reservation failed"
+          },
+          "elapsed_ms": 29.25
+        }
+      ],
+      "linked_checkout_traces": 3,
+      "business_spans": 3,
+      "error_events": 2
+    },
+    "rollback": {
+      "mode": "legacy",
+      "responses": [
+        {
+          "scenario": "success",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 25.51
+        },
+        {
+          "scenario": "slow",
+          "status": 200,
+          "body": {
+            "status": "confirmed",
+            "quantity": 1,
+            "value_cents": 2500,
+            "currency": "CAD"
+          },
+          "elapsed_ms": 356.18
+        },
+        {
+          "scenario": "failure",
+          "status": 502,
+          "body": {
+            "detail": "Inventory reservation failed"
+          },
+          "elapsed_ms": 3.47
+        }
+      ],
+      "linked_checkout_traces": 0,
+      "business_spans": 0,
+      "error_events": 0
+    }
+  },
+  "response_parity": true
+}
